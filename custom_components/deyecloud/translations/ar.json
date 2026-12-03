@@ -25,18 +25,6 @@
           "company_id": "معرّف الشركة (اختياري)"
         }
       },
-      "reauth": {
-        "title": "إعادة المصادقة إلى DeyeCloud",
-        "description": "بيانات اعتماد DeyeCloud لم تعد صالحة. حدّثها للمتابعة.",
-        "data": {
-          "username": "اسم المستخدم أو البريد الإلكتروني",
-          "password": "كلمة المرور",
-          "app_id": "معرّف التطبيق",
-          "app_secret": "سر التطبيق",
-          "base_url": "منطقة واجهة البرمجة",
-          "company_id": "معرّف الشركة (اختياري)"
-        }
-      },
       "reconfigure": {
         "title": "إعادة إعداد DeyeCloud",
         "description": "حدّث حساب DeyeCloud أو بيانات اعتماد واجهة البرمجة.",
@@ -145,6 +133,9 @@
     },
     "no_stations_found": {
       "message": "لم يتم العثور على محطات لهذا الحساب."
+    },
+    "rate_limited": {
+      "message": "تم بلوغ حد الطلبات في DeyeCloud. ستتم إعادة المحاولة لاحقًا."
     }
   },
   "entity": {

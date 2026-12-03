@@ -25,18 +25,6 @@
           "company_id": "Company ID (optional)"
         }
       },
-      "reauth": {
-        "title": "Re-authenticate DeyeCloud",
-        "description": "Your DeyeCloud credentials are no longer valid. Update them to continue.",
-        "data": {
-          "username": "Username or email",
-          "password": "Password",
-          "app_id": "App ID",
-          "app_secret": "App Secret",
-          "base_url": "API region",
-          "company_id": "Company ID (optional)"
-        }
-      },
       "reconfigure": {
         "title": "Reconfigure DeyeCloud",
         "description": "Update your DeyeCloud account or API credentials.",
@@ -54,17 +42,6 @@
         "description": "Choose which DeyeCloud stations to load into Home Assistant.",
         "data": {
           "selected_stations": "Stations"
-        }
-      },
-      "credentials": {
-        "title": "Update credentials",
-        "data": {
-          "username": "Username or email",
-          "password": "Password",
-          "app_id": "App ID",
-          "app_secret": "App Secret",
-          "base_url": "API region",
-          "company_id": "Company ID (optional)"
         }
       }
     },
@@ -96,6 +73,17 @@
         "description": "Choose which DeyeCloud stations to load into Home Assistant.",
         "data": {
           "selected_stations": "Stations"
+        }
+      },
+      "credentials": {
+        "title": "Update credentials",
+        "data": {
+          "username": "Username or email",
+          "password": "Password",
+          "app_id": "App ID",
+          "app_secret": "App Secret",
+          "base_url": "API region",
+          "company_id": "Company ID (optional)"
         }
       }
     }
@@ -135,16 +123,19 @@
   },
   "exceptions": {
     "auth_failed": {
-      "message": "Authentication failed."
+      "message": "Authentication failed: {error}"
     },
     "connection_failed": {
-      "message": "Connection failed."
+      "message": "Connection failed: {error}"
     },
     "api_error": {
       "message": "API error: {error}"
     },
     "no_stations_found": {
       "message": "No stations found for this account."
+    },
+    "rate_limited": {
+      "message": "DeyeCloud rate limit reached. Retrying later."
     }
   },
   "entity": {

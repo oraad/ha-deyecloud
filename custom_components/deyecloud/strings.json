@@ -123,16 +123,19 @@
   },
   "exceptions": {
     "auth_failed": {
-      "message": "Authentication failed."
+      "message": "Authentication failed: {error}"
     },
     "connection_failed": {
-      "message": "Connection failed."
+      "message": "Connection failed: {error}"
     },
     "api_error": {
       "message": "API error: {error}"
     },
     "no_stations_found": {
       "message": "No stations found for this account."
+    },
+    "rate_limited": {
+      "message": "DeyeCloud rate limit reached. Retrying later."
     }
   },
   "entity": {
@@ -230,14 +233,20 @@
       "station_metric_current_power": {
         "name": "Current power"
       },
-      "station_metric_grid_power": {
-        "name": "Grid power"
-      },
       "station_metric_buy_power": {
         "name": "Buy power"
       },
       "station_metric_sell_power": {
         "name": "Sell power"
+      },
+      "optimizer_production_today": {
+        "name": "Production today"
+      },
+      "optimizer_production_month": {
+        "name": "Production this month"
+      },
+      "optimizer_average_power": {
+        "name": "Average power"
       }
     },
     "binary_sensor": {

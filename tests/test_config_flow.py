@@ -366,7 +366,7 @@ async def test_options_credentials_keep_options_and_reload_once(
     schedule_reload.assert_called_once_with(mock_config_entry.entry_id)
 
 
-def _changed_user(**overrides):
+def _changed_user(**overrides: str) -> dict[str, str]:
     return {**USER_INPUT, CONF_PASSWORD: "new-secret", **overrides}
 
 

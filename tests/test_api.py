@@ -494,7 +494,6 @@ async def test_rate_limit_without_header(
     assert err.value.retry_after is None
 
 
-
 async def test_forced_relogins_are_single_flight(
     client: DeyeCloudApiClient,
 ) -> None:

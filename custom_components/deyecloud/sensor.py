@@ -23,6 +23,7 @@ from .measure_point_cache import iter_device_measure_specs
 from .measure_points import (
     friendly_measure_name,
     has_measure_point_translation,
+    has_station_metric_translation,
     map_unit_to_sensor_classes,
     measure_point_translation_key,
     normalize_measure_key,
@@ -232,10 +233,12 @@ class DeyeCloudStationSensor(DeyeCloudSensor):
             subentry_id=subentry_id,
             device=None,
         )
-        self._attr_translation_key = (
-            f"station_metric_{normalize_measure_key(metric_key)}"
-        )
-        self._attr_name = station_metric_label(metric_key)
+        if has_station_metric_translation(metric_key):
+            self._attr_translation_key = (
+                f"station_metric_{normalize_measure_key(metric_key)}"
+            )
+        else:
+            self._attr_name = station_metric_label(metric_key)
         (
             self._attr_device_class,
             self._attr_state_class,
@@ -316,9 +319,10 @@ class DeyeCloudDeviceSensor(DeyeCloudSensor):
             subentry_id=subentry_id,
             device=device,
         )
-        self._attr_name = friendly_measure_name(point_key, point_name)
         if has_measure_point_translation(point_key):
             self._attr_translation_key = measure_point_translation_key(point_key)
+        else:
+            self._attr_name = friendly_measure_name(point_key, point_name)
         (
             self._attr_device_class,
             self._attr_state_class,

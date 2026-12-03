@@ -492,3 +492,55 @@ async def test_rate_limit_without_header(
     with pytest.raises(DeyeCloudRateLimitError) as err:
         await client.async_get_stations()
     assert err.value.retry_after is None
+
+
+
+async def test_forced_relogins_are_single_flight(
+    client: DeyeCloudApiClient,
+) -> None:
+    """Parallel forced logins for the same stale token log in only once."""
+    import asyncio
+    import time
+
+    logins = 0
+
+    async def _login(*, force: bool) -> None:
+        nonlocal logins
+        logins += 1
+        await asyncio.sleep(0)
+        client._access_token = f"fresh-{logins}"
+        client._token_expires_at = time.monotonic() + 600
+
+    client._access_token = "stale"
+    client._token_expires_at = time.monotonic() + 600
+    client._async_login = _login  # type: ignore[method-assign]
+
+    await asyncio.gather(
+        *(client.async_authenticate(force=True, stale_token="stale") for _ in range(3))
+    )
+
+    assert logins == 1
+    assert client.access_token == "fresh-1"
+
+
+async def test_unforced_logins_are_single_flight(
+    client: DeyeCloudApiClient,
+) -> None:
+    """Parallel logins with an expired token log in only once."""
+    import asyncio
+    import time
+
+    logins = 0
+
+    async def _login(*, force: bool) -> None:
+        nonlocal logins
+        logins += 1
+        await asyncio.sleep(0)
+        client._access_token = "fresh"
+        client._token_expires_at = time.monotonic() + 600
+
+    client._async_login = _login  # type: ignore[method-assign]
+
+    await asyncio.gather(*(client.async_authenticate() for _ in range(3)))
+
+    assert logins == 1

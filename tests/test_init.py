@@ -330,3 +330,30 @@ async def test_migrate_entry_v2_is_noop(hass, mock_config_entry) -> None:
     entry = hass.config_entries.async_get_entry(mock_config_entry.entry_id)
     assert entry is not None
     assert entry.version == 2
+
+
+async def test_station_rename_updates_device_without_reload(
+    hass, mock_config_entry, mock_api_client
+) -> None:
+    """A renamed station refreshes its device name and does not reload."""
+    from homeassistant.helpers import device_registry as dr
+
+    from custom_components.deyecloud import _async_run_coordinator_listener
+
+    await setup_config_entry(hass, mock_config_entry)
+    runtime = mock_config_entry.runtime_data
+    runtime.coordinator.data["101"].info.name = "Renamed Plant"
+
+    with (
+        patch(
+            "custom_components.deyecloud.subentry_sync.async_sync_station_subentries",
+            AsyncMock(return_value=({}, False, True)),
+        ),
+        patch.object(hass.config_entries, "async_schedule_reload") as schedule_reload,
+    ):
+        await _async_run_coordinator_listener(hass, mock_config_entry)
+
+    schedule_reload.assert_not_called()
+    station_device = dr.async_get(hass).async_get(runtime.station_device_ids["101"])
+    assert station_device is not None
+    assert station_device.name == "Renamed Plant"

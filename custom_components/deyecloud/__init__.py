@@ -15,6 +15,7 @@ from homeassistant.helpers.update_coordinator import UpdateFailed
 from .const import DOMAIN, ISSUE_API_UNAVAILABLE, ISSUE_AUTH_FAILED
 from .coordinator import DeyeCloudCoordinator
 from .data import DeyeCloudConfigEntry, DeyeCloudRuntimeData
+from .devices import async_register_station_devices
 from .migration import async_migrate_entry
 
 if TYPE_CHECKING:
@@ -117,6 +118,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: DeyeCloudConfigEntry) ->
 
         return True
 
+    entry.runtime_data.station_device_ids = async_register_station_devices(hass, entry)
+
     def _schedule_coordinator_listener() -> None:
 
         hass.async_create_task(_async_coordinator_listener(hass, entry))
@@ -181,12 +184,16 @@ async def _async_run_coordinator_listener(
 
     if coordinator_data:
         stations = [station.info for station in coordinator_data.values()]
-        _, structural_changed, _ = await async_sync_station_subentries(
+        _, structural_changed, metadata_changed = await async_sync_station_subentries(
             hass, entry, stations
         )
         if structural_changed:
             hass.config_entries.async_schedule_reload(entry.entry_id)
             return
+        if metadata_changed:
+            # A station rename only needs the device name refreshed. A full
+            # reload would also rebuild every entity for a cosmetic change.
+            runtime.station_device_ids = async_register_station_devices(hass, entry)
 
         all_devices = [
             device

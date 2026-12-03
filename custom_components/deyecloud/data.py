@@ -27,6 +27,8 @@ class DeyeCloudRuntimeData:
     missing_device_polls: dict[str, int] = field(default_factory=dict)
     # Carries the open production window per optimizer between polls, keyed by
     # device serial. The power average cannot be rebuilt from a single sample.
+    # Registry id of each station device, keyed by normalized station id.
+    station_device_ids: dict[str, str] = field(default_factory=dict)
     optimizer_state: dict[str, dict[str, Any]] = field(default_factory=dict)
     optimizer_last_poll: float | None = None
     listener_lock: asyncio.Lock = field(default_factory=asyncio.Lock)

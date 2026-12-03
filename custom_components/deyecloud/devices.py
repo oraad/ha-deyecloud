@@ -20,6 +20,14 @@ def station_identifier(station_id: str) -> tuple[str, str]:
     return (DOMAIN, f"station_{station_id}")
 
 
+def device_belongs_to_entry(device: dr.DeviceEntry, entry_id: str) -> bool:
+    """Return whether a registry device is owned by the config entry."""
+    if hasattr(device, "config_entry_id"):
+        return bool(device.config_entry_id == entry_id)
+    # Home Assistant before the single config entry per device registry.
+    return entry_id in device.config_entries
+
+
 def supports_via_device_id() -> bool:
     """
     Return whether the installed Home Assistant accepts ``via_device_id``.
@@ -60,3 +68,29 @@ def async_register_station_devices(
         )
         device_ids[norm_id] = device.id
     return device_ids
+
+
+def async_is_device_gone(
+    entry: DeyeCloudConfigEntry,
+    device: dr.DeviceEntry,
+) -> bool:
+    """Return whether no identifier of the device is reported by the cloud."""
+    coordinator_data = entry.runtime_data.coordinator.data or {}
+    active_stations = {
+        normalize_station_id(station_id) or str(station_id)
+        for station_id in coordinator_data
+    }
+    active_serials = {
+        item.device_sn
+        for station in coordinator_data.values()
+        for item in station.devices
+    }
+    for domain, identifier in device.identifiers:
+        if domain != DOMAIN:
+            continue
+        if identifier.startswith("station_"):
+            if identifier.removeprefix("station_") in active_stations:
+                return False
+        elif identifier in active_serials:
+            return False
+    return True

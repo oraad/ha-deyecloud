@@ -473,7 +473,7 @@ class DeyeCloudApiClient:
                             raise DeyeCloudAuthError(message)
                         raise DeyeCloudApiError(message)
                     return data
-            except (DeyeCloudAuthError, DeyeCloudRateLimitError):
+            except DeyeCloudAuthError, DeyeCloudRateLimitError:
                 raise
             except (TimeoutError, aiohttp.ClientError) as exc:
                 last_exc = exc

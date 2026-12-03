@@ -78,3 +78,116 @@ async def test_stale_removal_after_three_polls(
         and "INV123" in entity.unique_id
     ]
     assert not inv_entities_after
+
+
+def _devices_by_identifier(hass, entry):
+    from homeassistant.helpers import device_registry as dr
+
+    return {
+        identifier[1]: device
+        for device in dr.async_entries_for_config_entry(
+            dr.async_get(hass), entry.entry_id
+        )
+        for identifier in device.identifiers
+    }
+
+
+async def test_stale_removal_also_removes_empty_device(
+    hass, mock_config_entry, mock_api_client
+) -> None:
+    """The registry device goes away with the last entity of a gone inverter."""
+    await setup_config_entry(hass, mock_config_entry)
+    runtime = mock_config_entry.runtime_data
+    assert "INV123" in _devices_by_identifier(hass, mock_config_entry)
+
+    runtime.coordinator.data["101"].devices = []
+    for _ in range(STALE_DEVICE_MISSING_POLLS):
+        await async_remove_stale_entities(hass, mock_config_entry)
+
+    remaining = _devices_by_identifier(hass, mock_config_entry)
+    assert "INV123" not in remaining
+    assert "station_101" in remaining
+
+
+async def test_stale_removal_keeps_device_with_other_entities(
+    hass, mock_config_entry, mock_api_client
+) -> None:
+    """A device that still has an entity of this entry is not removed."""
+    from homeassistant.helpers import entity_registry as er
+
+    await setup_config_entry(hass, mock_config_entry)
+    runtime = mock_config_entry.runtime_data
+    registry = er.async_get(hass)
+    inv_entities = [
+        entity
+        for entity in registry.entities.values()
+        if entity.config_entry_id == mock_config_entry.entry_id
+        and entity.unique_id
+        and "INV123" in entity.unique_id
+    ]
+    # Give the device an entity the stale scan does not recognise.
+    foreign = registry.async_get_or_create(
+        "sensor",
+        "deyecloud",
+        "unrelated_unique_id",
+        config_entry=mock_config_entry,
+        device_id=inv_entities[0].device_id,
+    )
+    assert foreign.device_id == inv_entities[0].device_id
+
+    runtime.coordinator.data["101"].devices = []
+    for _ in range(STALE_DEVICE_MISSING_POLLS):
+        await async_remove_stale_entities(hass, mock_config_entry)
+
+    assert "INV123" in _devices_by_identifier(hass, mock_config_entry)
+
+
+async def test_remove_config_entry_device(
+    hass, mock_config_entry, mock_api_client
+) -> None:
+    """Only devices gone from the cloud can be deleted from the UI."""
+    from custom_components.deyecloud import async_remove_config_entry_device
+
+    await setup_config_entry(hass, mock_config_entry)
+    runtime = mock_config_entry.runtime_data
+    devices = _devices_by_identifier(hass, mock_config_entry)
+
+    assert not await async_remove_config_entry_device(
+        hass, mock_config_entry, devices["INV123"]
+    )
+    assert not await async_remove_config_entry_device(
+        hass, mock_config_entry, devices["station_101"]
+    )
+
+    runtime.coordinator.data["101"].devices = []
+    assert await async_remove_config_entry_device(
+        hass, mock_config_entry, devices["INV123"]
+    )
+    # The station itself is still reported by the cloud.
+    assert not await async_remove_config_entry_device(
+        hass, mock_config_entry, devices["station_101"]
+    )
+
+    runtime.coordinator.data.clear()
+    assert await async_remove_config_entry_device(
+        hass, mock_config_entry, devices["station_101"]
+    )
+
+
+async def test_remove_config_entry_device_rejects_foreign_device(
+    hass, mock_config_entry, mock_api_client
+) -> None:
+    """A device of another entry is never removable through this entry."""
+    from homeassistant.helpers import device_registry as dr
+    from pytest_homeassistant_custom_component.common import MockConfigEntry
+
+    from custom_components.deyecloud import async_remove_config_entry_device
+
+    await setup_config_entry(hass, mock_config_entry)
+    other = MockConfigEntry(domain="other")
+    other.add_to_hass(hass)
+    device = dr.async_get(hass).async_get_or_create(
+        config_entry_id=other.entry_id, identifiers={("deyecloud", "GONE999")}
+    )
+
+    assert not await async_remove_config_entry_device(hass, mock_config_entry, device)

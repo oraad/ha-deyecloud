@@ -7,20 +7,30 @@ from typing import TYPE_CHECKING
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from .const import DOMAIN, LEGACY_ISSUE_IDS
 from .coordinator import DeyeCloudCoordinator
 from .data import DeyeCloudConfigEntry, DeyeCloudRuntimeData
-from .devices import async_register_station_devices
+from .devices import (
+    async_is_device_gone,
+    async_register_station_devices,
+    device_belongs_to_entry,
+)
 from .migration import async_migrate_entry
 
 if TYPE_CHECKING:
     from homeassistant.helpers.typing import ConfigType
 
 
-__all__ = ["DOMAIN", "PLATFORMS", "async_migrate_entry"]
+__all__ = [
+    "DOMAIN",
+    "PLATFORMS",
+    "async_migrate_entry",
+    "async_remove_config_entry_device",
+]
 
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
@@ -109,6 +119,23 @@ async def async_setup_entry(hass: HomeAssistant, entry: DeyeCloudConfigEntry) ->
 async def async_unload_entry(hass: HomeAssistant, entry: DeyeCloudConfigEntry) -> bool:
     """Unload a config entry."""
     return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+
+
+async def async_remove_config_entry_device(
+    hass: HomeAssistant,
+    entry: DeyeCloudConfigEntry,
+    device_entry: dr.DeviceEntry,
+) -> bool:
+    """Allow deleting a device only once the cloud no longer reports it."""
+    if not device_belongs_to_entry(device_entry, entry.entry_id):
+        return False
+    if not any(domain == DOMAIN for domain, _ in device_entry.identifiers):
+        return False
+    try:
+        return async_is_device_gone(entry, device_entry)
+    except AttributeError:
+        # Runtime data is missing when the entry is not loaded.
+        return False
 
 
 async def _async_coordinator_listener(

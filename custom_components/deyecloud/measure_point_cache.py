@@ -135,7 +135,7 @@ async def async_refresh_measure_point_cache(
                         result,
                     )
             else:
-                _LOGGER.exception(
+                _LOGGER.error(
                     "Unexpected error fetching measure points for %s",
                     device.device_sn,
                     exc_info=result,

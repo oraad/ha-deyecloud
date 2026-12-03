@@ -37,6 +37,9 @@ ignore = [
   "RET504",
   "SIM105",
   "E501",
+  # Copyright header is not a convention in this repo; stable since ruff 0.17 and
+  # pulled in by select = ALL.
+  "CPY001",
 ]
 
 [lint.per-file-ignores]

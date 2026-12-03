@@ -111,16 +111,6 @@
       }
     }
   },
-  "issues": {
-    "auth_failed": {
-      "title": "DeyeCloud authentication failed",
-      "description": "The integration could not authenticate with DeyeCloud. Re-authenticate to restore monitoring."
-    },
-    "api_unavailable": {
-      "title": "DeyeCloud API unavailable",
-      "description": "The integration could not reach DeyeCloud: {error}"
-    }
-  },
   "exceptions": {
     "auth_failed": {
       "message": "Authentication failed: {error}"

@@ -111,16 +111,6 @@
       }
     }
   },
-  "issues": {
-    "auth_failed": {
-      "title": "فشلت مصادقة DeyeCloud",
-      "description": "تعذّر على التكامل المصادقة مع DeyeCloud. أعد المصادقة لاستئناف المراقبة."
-    },
-    "api_unavailable": {
-      "title": "واجهة DeyeCloud غير متاحة",
-      "description": "تعذّر على التكامل الوصول إلى DeyeCloud: {error}"
-    }
-  },
   "exceptions": {
     "auth_failed": {
       "message": "فشلت المصادقة."

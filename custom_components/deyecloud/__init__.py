@@ -6,13 +6,11 @@ from typing import TYPE_CHECKING
 
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
-from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
-from homeassistant.helpers.update_coordinator import UpdateFailed
 
-from .const import DOMAIN, ISSUE_API_UNAVAILABLE, ISSUE_AUTH_FAILED
+from .const import DOMAIN, LEGACY_ISSUE_IDS
 from .coordinator import DeyeCloudCoordinator
 from .data import DeyeCloudConfigEntry, DeyeCloudRuntimeData
 from .devices import async_register_station_devices
@@ -62,37 +60,12 @@ async def async_setup_entry(hass: HomeAssistant, entry: DeyeCloudConfigEntry) ->
 
     entry.runtime_data = DeyeCloudRuntimeData(client=client, coordinator=coordinator)
 
-    try:
-        await coordinator.async_config_entry_first_refresh()
+    await coordinator.async_config_entry_first_refresh()
 
-    except ConfigEntryAuthFailed:
-        ir.async_create_issue(
-            hass,
-            DOMAIN,
-            ISSUE_AUTH_FAILED,
-            is_fixable=True,
-            severity=ir.IssueSeverity.ERROR,
-            translation_key=ISSUE_AUTH_FAILED,
-        )
-
-        raise
-
-    except UpdateFailed as exc:
-        ir.async_create_issue(
-            hass,
-            DOMAIN,
-            ISSUE_API_UNAVAILABLE,
-            is_fixable=False,
-            severity=ir.IssueSeverity.WARNING,
-            translation_key=ISSUE_API_UNAVAILABLE,
-            translation_placeholders={"error": str(exc)},
-        )
-
-        raise
-
-    ir.async_delete_issue(hass, DOMAIN, ISSUE_AUTH_FAILED)
-
-    ir.async_delete_issue(hass, DOMAIN, ISSUE_API_UNAVAILABLE)
+    # Earlier releases created global repair issues. Reauth and the standard
+    # setup retry now cover those states, so only clear what they left behind.
+    for legacy_issue_id in LEGACY_ISSUE_IDS:
+        ir.async_delete_issue(hass, DOMAIN, legacy_issue_id)
 
     all_devices = [
         device for station in coordinator.data.values() for device in station.devices
@@ -135,12 +108,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: DeyeCloudConfigEntry) ->
 
 async def async_unload_entry(hass: HomeAssistant, entry: DeyeCloudConfigEntry) -> bool:
     """Unload a config entry."""
-    if unload_ok := await hass.config_entries.async_unload_platforms(entry, PLATFORMS):
-        ir.async_delete_issue(hass, DOMAIN, ISSUE_AUTH_FAILED)
-
-        ir.async_delete_issue(hass, DOMAIN, ISSUE_API_UNAVAILABLE)
-
-    return unload_ok
+    return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
 
 
 async def _async_coordinator_listener(

@@ -14,7 +14,6 @@ from homeassistant.config_entries import (
     SubentryFlowResult,
 )
 from homeassistant.core import callback
-from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers import selector
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.selector import (
@@ -38,7 +37,6 @@ from .const import (
     CONF_USERNAME,
     DEFAULT_BASE_URL_EU,
     DOMAIN,
-    ISSUE_AUTH_FAILED,
     LOGGER,
     SUBENTRY_TYPE_STATION,
 )
@@ -289,7 +287,6 @@ class DeyeCloudConfigFlow(ConfigFlow, domain=DOMAIN):
             except DeyeCloudError:
                 errors["base"] = "unknown"
             else:
-                ir.async_delete_issue(self.hass, DOMAIN, ISSUE_AUTH_FAILED)
                 return self.async_update_reload_and_abort(
                     reauth_entry,
                     data_updates=user_input,

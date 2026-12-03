@@ -109,7 +109,7 @@ Telemetry sources:
 - **Stations appear but no devices or entities**: reload the integration after upgrading; check **Diagnostics** for `device_counts`. On first install, station subentries must finish syncing before entities are created.
 - **Measure point catalog warnings**: expected for batteries, collectors, and optimizers (`device not supported` or `no upload records found`). Inverter telemetry should still appear.
 - **Missing station-level sensors**: confirm `/station/latest` returns fields like `generationPower` and `batterySOC` for the station in the DeyeCloud app.
-- **Entities unavailable**: check diagnostics and repair issues in Settings → Repairs.
+- **Entities unavailable**: check diagnostics and the integration's status on the Devices & services page; an expired login shows a **Reauthenticate** prompt there.
 
 ## Removal
 

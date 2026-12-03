@@ -104,8 +104,8 @@ OPTIMIZER_IDLE_SECONDS = 3600
 HISTORY_GRANULARITY_DAILY = 2
 HISTORY_GRANULARITY_MONTHLY = 3
 
-ISSUE_AUTH_FAILED = "auth_failed"
-ISSUE_API_UNAVAILABLE = "api_unavailable"
+# Repair issues created by releases up to 1.3.3; only used to clear leftovers.
+LEGACY_ISSUE_IDS = ("auth_failed", "api_unavailable")
 
 PARALLEL_UPDATES = 1
 

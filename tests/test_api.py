@@ -455,3 +455,40 @@ async def test_get_device_latest_skips_empty_list(
 ) -> None:
     """An empty serial list short-circuits instead of calling the API."""
     assert await client.async_get_device_latest([]) == []
+
+
+async def test_rate_limit_raises_with_retry_after(
+    client: DeyeCloudApiClient,
+    aioclient_mock: AiohttpClientMocker,
+) -> None:
+    """HTTP 429 raises a rate limit error carrying Retry-After, with no retry."""
+    from custom_components.deyecloud.exceptions import DeyeCloudRateLimitError
+
+    aioclient_mock.post(TOKEN_URL, json=load_fixture("token.json"))
+    aioclient_mock.post(
+        f"{DEFAULT_BASE_URL_EU}/station/list",
+        status=429,
+        headers={"Retry-After": "42"},
+    )
+    with pytest.raises(DeyeCloudRateLimitError) as err:
+        await client.async_get_stations()
+    assert err.value.retry_after == 42.0
+    assert len(request_bodies(aioclient_mock, "/station/list")) == 1
+
+
+async def test_rate_limit_without_header(
+    client: DeyeCloudApiClient,
+    aioclient_mock: AiohttpClientMocker,
+) -> None:
+    """A missing or unusable Retry-After header yields no hint."""
+    from custom_components.deyecloud.exceptions import DeyeCloudRateLimitError
+
+    aioclient_mock.post(TOKEN_URL, json=load_fixture("token.json"))
+    aioclient_mock.post(
+        f"{DEFAULT_BASE_URL_EU}/station/list",
+        status=429,
+        headers={"Retry-After": "Wed, 21 Oct 2026 07:28:00 GMT"},
+    )
+    with pytest.raises(DeyeCloudRateLimitError) as err:
+        await client.async_get_stations()
+    assert err.value.retry_after is None

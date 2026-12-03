@@ -22,12 +22,24 @@ from .exceptions import (
     DeyeCloudApiError,
     DeyeCloudAuthError,
     DeyeCloudConnectionError,
+    DeyeCloudRateLimitError,
 )
 from .subentry_sync import get_station_id, normalize_station_id
 
 
 def _sha256(password: str) -> str:
     return hashlib.sha256(password.encode("utf-8")).hexdigest().lower()
+
+
+def _parse_retry_after(value: str | None) -> float | None:
+    """Return a Retry-After delay in seconds, or None when not a plain number."""
+    if value is None:
+        return None
+    try:
+        seconds = float(value.strip())
+    except ValueError:
+        return None
+    return seconds if seconds >= 0 else None
 
 
 def _strip_bearer(token: str) -> str:
@@ -447,6 +459,10 @@ class DeyeCloudApiClient:
                         raise DeyeCloudAuthError(
                             f"Authentication failed with status {response.status}"
                         )
+                    if response.status == 429:
+                        raise DeyeCloudRateLimitError(
+                            _parse_retry_after(response.headers.get("Retry-After"))
+                        )
                     response.raise_for_status()
                     data = await response.json()
                     if not isinstance(data, dict):
@@ -457,7 +473,7 @@ class DeyeCloudApiClient:
                             raise DeyeCloudAuthError(message)
                         raise DeyeCloudApiError(message)
                     return data
-            except DeyeCloudAuthError:
+            except (DeyeCloudAuthError, DeyeCloudRateLimitError):
                 raise
             except (TimeoutError, aiohttp.ClientError) as exc:
                 last_exc = exc

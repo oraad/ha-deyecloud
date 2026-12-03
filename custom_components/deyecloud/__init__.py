@@ -125,8 +125,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: DeyeCloudConfigEntry) ->
         coordinator.async_add_listener(_schedule_coordinator_listener)
     )
 
-    entry.async_on_unload(entry.add_update_listener(_async_reload_entry))
-
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
 
     return True
@@ -140,11 +138,6 @@ async def async_unload_entry(hass: HomeAssistant, entry: DeyeCloudConfigEntry) -
         ir.async_delete_issue(hass, DOMAIN, ISSUE_API_UNAVAILABLE)
 
     return unload_ok
-
-
-async def _async_reload_entry(hass: HomeAssistant, entry: DeyeCloudConfigEntry) -> None:
-
-    await hass.config_entries.async_reload(entry.entry_id)
 
 
 async def _async_coordinator_listener(

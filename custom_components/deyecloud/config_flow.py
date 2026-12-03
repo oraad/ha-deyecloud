@@ -526,8 +526,11 @@ class DeyeCloudOptionsFlowHandler(OptionsFlowWithReload):
                     title=f"DeyeCloud - {user_input[CONF_USERNAME]}",
                     data=user_input,
                 )
-                await self.hass.config_entries.async_reload(entry.entry_id)
-                return self.async_create_entry(data={})
+                # Options stay unchanged, so OptionsFlowWithReload would not
+                # reload on its own; schedule the single reload for the new
+                # credentials here.
+                self.hass.config_entries.async_schedule_reload(entry.entry_id)
+                return self.async_create_entry(data=dict(entry.options))
 
         return self.async_show_form(
             step_id="credentials",

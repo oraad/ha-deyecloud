@@ -278,3 +278,85 @@ async def test_supported_subentry_types(hass, mock_config_entry) -> None:
     assert DeyeCloudConfigFlow.async_get_supported_subentry_types(
         mock_config_entry
     ) == {"station": StationSubentryFlowHandler}
+
+
+async def test_options_stations_flow_finishes_and_reloads_once(
+    hass, mock_config_entry, mock_api_client
+) -> None:
+    """Finishing the options flow must not raise and reloads exactly once."""
+    from tests.conftest import setup_config_entry
+
+    await setup_config_entry(hass, mock_config_entry)
+    assert not mock_config_entry.update_listeners
+
+    with (
+        patch.object(
+            hass.config_entries,
+            "async_schedule_reload",
+            wraps=hass.config_entries.async_schedule_reload,
+        ) as schedule_reload,
+        patch(
+            "custom_components.deyecloud.subentry_sync.async_sync_station_subentries",
+            AsyncMock(return_value=({}, False, False)),
+        ),
+        patch(
+            "custom_components.deyecloud.config_flow._async_fetch_stations",
+            AsyncMock(return_value=FLOW_STATIONS),
+        ),
+    ):
+        result = await hass.config_entries.options.async_init(
+            mock_config_entry.entry_id
+        )
+        result = await hass.config_entries.options.async_configure(
+            result["flow_id"], user_input={"next_step_id": "stations"}
+        )
+        result = await hass.config_entries.options.async_configure(
+            result["flow_id"], user_input={CONF_SELECTED_STATIONS: ["101", "202"]}
+        )
+        await hass.async_block_till_done()
+
+    assert result["type"] == FlowResultType.CREATE_ENTRY
+    schedule_reload.assert_called_once_with(mock_config_entry.entry_id)
+
+
+async def test_options_credentials_keep_options_and_reload_once(
+    hass, mock_config_entry, mock_api_client
+) -> None:
+    """Changing credentials keeps the selected stations and reloads once."""
+    from tests.conftest import setup_config_entry
+
+    await setup_config_entry(hass, mock_config_entry)
+
+    with (
+        patch.object(
+            hass.config_entries,
+            "async_schedule_reload",
+            wraps=hass.config_entries.async_schedule_reload,
+        ) as schedule_reload,
+        patch(
+            "custom_components.deyecloud.subentry_sync.async_sync_station_subentries",
+            AsyncMock(return_value=({}, False, False)),
+        ),
+        patch(
+            "custom_components.deyecloud.config_flow._async_validate_account",
+            AsyncMock(return_value=FLOW_STATIONS),
+        ),
+    ):
+        result = await hass.config_entries.options.async_init(
+            mock_config_entry.entry_id
+        )
+        result = await hass.config_entries.options.async_configure(
+            result["flow_id"], user_input={"next_step_id": "credentials"}
+        )
+        result = await hass.config_entries.options.async_configure(
+            result["flow_id"],
+            user_input={**USER_INPUT, CONF_PASSWORD: "new-secret"},
+        )
+        await hass.async_block_till_done()
+
+    assert result["type"] == FlowResultType.CREATE_ENTRY
+    entry = hass.config_entries.async_get_entry(mock_config_entry.entry_id)
+    assert entry is not None
+    assert entry.options[CONF_SELECTED_STATIONS] == ["101"]
+    assert entry.data[CONF_PASSWORD] == "new-secret"
+    schedule_reload.assert_called_once_with(mock_config_entry.entry_id)

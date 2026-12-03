@@ -16,6 +16,22 @@
         "pytest-cov"
       ],
       "enabled": false
+    },
+    {
+      "description": "Group ruff, mypy and colorlog dev-tooling bumps into one PR",
+      "matchPackageNames": [
+        "ruff",
+        "mypy",
+        "colorlog"
+      ],
+      "groupName": "python dev tooling"
+    },
+    {
+      "description": "Group GitHub Actions updates into one PR",
+      "matchManagers": [
+        "github-actions"
+      ],
+      "groupName": "github actions"
     }
   ]
 }

@@ -10,6 +10,7 @@ from homeassistant.components.sensor import (
     SensorEntity,
     SensorStateClass,
 )
+from homeassistant.const import UnitOfEnergy, UnitOfPower
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity import EntityCategory
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
@@ -400,14 +401,14 @@ class DeyeCloudOptimizerSensor(DeyeCloudSensor, SensorEntity):
         if field == "average_power":
             self._attr_device_class = SensorDeviceClass.POWER
             self._attr_state_class = SensorStateClass.MEASUREMENT
-            self._attr_native_unit_of_measurement = "W"
+            self._attr_native_unit_of_measurement = UnitOfPower.WATT
             self._attr_suggested_display_precision = 1
         else:
             # TOTAL rather than TOTAL_INCREASING: the daily total resets at
             # local midnight and the monthly one on the first of the month.
             self._attr_device_class = SensorDeviceClass.ENERGY
             self._attr_state_class = SensorStateClass.TOTAL
-            self._attr_native_unit_of_measurement = "kWh"
+            self._attr_native_unit_of_measurement = UnitOfEnergy.KILO_WATT_HOUR
             self._attr_suggested_display_precision = 2
 
     def _record(self) -> OptimizerRecord | None:

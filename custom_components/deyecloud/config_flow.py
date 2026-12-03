@@ -102,6 +102,11 @@ def _normalize_user_input(user_input: dict[str, Any]) -> dict[str, Any]:
     return data
 
 
+def _account_unique_id(data: Mapping[str, Any]) -> str:
+    """Return the config entry unique id for an account."""
+    return f"{data[CONF_USERNAME]}:{data.get(CONF_COMPANY_ID) or 'personal'}"
+
+
 def _build_client(hass, user_input: dict[str, Any]) -> DeyeCloudApiClient:
     return DeyeCloudApiClient(
         session=async_get_clientsession(hass),
@@ -188,11 +193,7 @@ class DeyeCloudConfigFlow(ConfigFlow, domain=DOMAIN):
         errors: dict[str, str] = {}
         if user_input is not None:
             user_input = _normalize_user_input(user_input)
-            unique_id = (
-                f"{user_input[CONF_USERNAME]}:"
-                f"{user_input.get(CONF_COMPANY_ID) or 'personal'}"
-            )
-            await self.async_set_unique_id(unique_id)
+            await self.async_set_unique_id(_account_unique_id(user_input))
             self._abort_if_unique_id_configured()
 
             try:
@@ -287,8 +288,13 @@ class DeyeCloudConfigFlow(ConfigFlow, domain=DOMAIN):
             except DeyeCloudError:
                 errors["base"] = "unknown"
             else:
+                unique_id = _account_unique_id(user_input)
+                if reauth_entry.unique_id is not None:
+                    await self.async_set_unique_id(unique_id)
+                    self._abort_if_unique_id_mismatch()
                 return self.async_update_reload_and_abort(
                     reauth_entry,
+                    unique_id=unique_id,
                     data_updates=user_input,
                 )
 
@@ -320,8 +326,13 @@ class DeyeCloudConfigFlow(ConfigFlow, domain=DOMAIN):
             except DeyeCloudError:
                 errors["base"] = "unknown"
             else:
+                unique_id = _account_unique_id(user_input)
+                if entry.unique_id is not None:
+                    await self.async_set_unique_id(unique_id)
+                    self._abort_if_unique_id_mismatch()
                 return self.async_update_reload_and_abort(
                     entry,
+                    unique_id=unique_id,
                     data_updates=user_input,
                     title=f"DeyeCloud - {user_input[CONF_USERNAME]}",
                 )
@@ -415,9 +426,13 @@ class StationSubentryFlowHandler(ConfigSubentryFlow):
         try:
             client = _build_client(self.hass, dict(entry.data))
             stations = await client.async_get_stations()
+        except DeyeCloudAuthError:
+            return self.async_abort(reason="auth_failed")
+        except DeyeCloudConnectionError:
+            return self.async_abort(reason="cannot_connect")
         except DeyeCloudError as exc:
             LOGGER.warning("Station reconfigure failed: %s", exc)
-            return self.async_abort(reason="auth_failed")
+            return self.async_abort(reason="unknown")
 
         station = next(
             (item for item in stations if item.station_id == station_id), None

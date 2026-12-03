@@ -57,7 +57,8 @@
       "already_configured": "حساب DeyeCloud هذا مُعدّ مسبقاً.",
       "reauth_successful": "تمت إعادة المصادقة بنجاح.",
       "reconfigure_successful": "تمت إعادة الإعداد بنجاح.",
-      "all_stations_configured": "جميع المحطات في حسابك مُعدّة مسبقاً."
+      "all_stations_configured": "جميع المحطات في حسابك مُعدّة مسبقاً.",
+      "unique_id_mismatch": "لا يتطابق الحساب مع الحساب المُعدّ مسبقًا. استخدم نفس اسم المستخدم ومعرّف الشركة."
     }
   },
   "options": {
@@ -107,7 +108,10 @@
       "abort": {
         "all_stations_configured": "جميع المحطات مُعدّة مسبقاً.",
         "auth_failed": "فشلت المصادقة أثناء تحميل المحطات.",
-        "station_not_found": "تعذّر العثور على المحطة المحددة."
+        "station_not_found": "تعذّر العثور على المحطة المحددة.",
+        "cannot_connect": "تعذّر الاتصال بـ DeyeCloud.",
+        "unknown": "حدث خطأ غير متوقع.",
+        "reconfigure_successful": "تم تحديث المحطة."
       }
     }
   },

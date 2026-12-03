@@ -57,7 +57,8 @@
       "already_configured": "This DeyeCloud account is already configured.",
       "reauth_successful": "Re-authentication was successful.",
       "reconfigure_successful": "Reconfiguration was successful.",
-      "all_stations_configured": "All stations from your account are already configured."
+      "all_stations_configured": "All stations from your account are already configured.",
+      "unique_id_mismatch": "The account does not match the one configured. Use the same username and company ID."
     }
   },
   "options": {
@@ -107,7 +108,10 @@
       "abort": {
         "all_stations_configured": "All stations are already configured.",
         "auth_failed": "Authentication failed while loading stations.",
-        "station_not_found": "The selected station could not be found."
+        "station_not_found": "The selected station could not be found.",
+        "cannot_connect": "Could not connect to DeyeCloud.",
+        "unknown": "Unexpected error while loading stations.",
+        "reconfigure_successful": "Station updated."
       }
     }
   },

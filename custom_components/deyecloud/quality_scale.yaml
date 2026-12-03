@@ -6,7 +6,6 @@ rules:
   appropriate-polling: done
   brands: done
   common-modules: done
-  config-flow-test-coverage: done
   config-flow: done
   dependency-transparency: done
   docs-actions:
@@ -59,9 +58,13 @@ rules:
   entity-disabled-by-default: done
   entity-translations: done
   exception-translations: done
-  icon-translations: done
+  icon-translations:
+    status: exempt
+    comment: Entities rely on device classes and their default icons; there is no custom icon to translate.
   reconfiguration-flow: done
-  repair-issues: done
+  repair-issues:
+    status: exempt
+    comment: Expired credentials start the reauth flow and connection failures retry setup; there is no other state the user can fix through a repair.
   stale-devices: done
 
   # Platinum
@@ -72,4 +75,4 @@ rules:
     comment: config_flow.py uses mypy ignore_errors; HA stub gaps remain for platform callbacks.
   config-flow-test-coverage:
     status: todo
-    comment: config_flow.py re-included in coverage; expand tests for StationSubentryFlowHandler and options paths.
+    comment: The flows are tested (user, reauth, reconfigure, options, station subentries), but config_flow.py is omitted from the coverage run, so 100% is not measured.

@@ -2,15 +2,16 @@
 
 Monitor DeyeCloud stations and devices in Home Assistant using the official DeyeCloud OpenAPI.
 
+<!-- ha-marketplace:exclude-start -->
 [![hacs_badge](https://img.shields.io/badge/HACS-Custom-41BDF5.svg)](https://github.com/hacs/integration)
-[![homeassistant](https://img.shields.io/badge/Home%20Assistant-2026.3.2+-blue.svg)](https://www.home-assistant.io/)
-[![quality scale](https://img.shields.io/badge/quality%20scale-platinum-99d0ff.svg)](https://www.home-assistant.io/docs/quality_scale/)
+[![homeassistant](https://img.shields.io/badge/Home%20Assistant-2026.7.0+-blue.svg)](https://www.home-assistant.io/)
 
 Requires [My Home Assistant](https://my.home-assistant.io/) linked to your instance.
 
 [![Add to HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=oraad&repository=ha-deyecloud&category=integration)
 [![Install](https://my.home-assistant.io/badges/hacs_integration.svg)](https://my.home-assistant.io/redirect/hacs_integration/?domain=deyecloud)
 [![Set up](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=deyecloud)
+<!-- ha-marketplace:exclude-end -->
 
 ## Features
 
@@ -21,15 +22,16 @@ Requires [My Home Assistant](https://my.home-assistant.io/) linked to your insta
 - Connectivity binary sensors per device
 - Re-authentication and reconfiguration flows
 - Diagnostics with credential redaction
-- Platinum-targeting integration quality scale
+- Targets the Platinum integration quality scale; see `quality_scale.yaml` for what is still open
 
 ## Requirements
 
 - Docker (recommended for development and CI parity)
-- Home Assistant 2026.3.2 or newer (config sub-entries, local brand images)
+- Home Assistant 2026.7.0 or newer (config sub-entries, local brand images)
 - DeyeCloud account
 - DeyeCloud developer application ([developer.deyecloud.com](https://developer.deyecloud.com/app))
 
+<!-- ha-marketplace:exclude-start -->
 ## Installation
 
 ### HACS (recommended)
@@ -59,10 +61,11 @@ If the buttons above do not work:
 1. Clone this repository.
 2. Build the dev image: `scripts/docker setup`.
 3. Start Home Assistant: `scripts/docker develop` (or `docker compose up homeassistant`).
+<!-- ha-marketplace:exclude-end -->
 
 ## Configuration
 
-Start setup with the [![Set up](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=deyecloud) button above, or:
+To set up the integration:
 
 1. Go to **Settings → Devices & services → Add integration**.
 2. Search for **DeyeCloud**.
@@ -119,7 +122,7 @@ Telemetry sources:
 
 ## Development
 
-Requires **Docker** (recommended), **Python 3.14** inside the container (see [`.python-version`](.python-version)), and **Home Assistant 2026.3.2+**.
+Requires **Docker** (recommended), **Python 3.14** inside the container (see [`.python-version`](.python-version)), and **Home Assistant 2026.7.0+**.
 
 ### Docker (recommended)
 

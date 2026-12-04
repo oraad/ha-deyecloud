@@ -80,7 +80,7 @@ class DeyeCloudEntity(CoordinatorEntity[DeyeCloudCoordinator]):
                     manufacturer="Deye",
                     model=label,
                     serial_number=self._device.device_sn,
-                    via_device_id=station_device_id,
+                    via_device_id=station_device_id,  # type: ignore[typeddict-unknown-key, call-arg, unused-ignore]
                 )
             return DeviceInfo(
                 identifiers={(DOMAIN, self._device.device_sn)},
@@ -88,7 +88,7 @@ class DeyeCloudEntity(CoordinatorEntity[DeyeCloudCoordinator]):
                 manufacturer="Deye",
                 model=label,
                 serial_number=self._device.device_sn,
-                via_device=station_identifier(self._station_id),
+                via_device=station_identifier(self._station_id),  # type: ignore[typeddict-unknown-key, call-arg, unused-ignore]
             )
 
         return DeviceInfo(

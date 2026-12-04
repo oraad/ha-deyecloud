@@ -72,6 +72,14 @@ async def test_build_station_entities_uses_generation_power(
     )
 
 
+def _literal_name(entity: object) -> str | None:
+    """Return the hard-coded entity name, or None when only a translation is set."""
+    try:
+        return entity._attr_name  # type: ignore[attr-defined, no-any-return]
+    except AttributeError:
+        return None
+
+
 async def test_station_sensor_names_and_classes(
     hass, mock_config_entry, mock_api_client
 ) -> None:
@@ -92,7 +100,8 @@ async def test_station_sensor_names_and_classes(
         subentry_id="sub-101",
         metric_key="generationPower",
     )
-    assert generation.name == "Solar generation"
+    assert generation.translation_key == "station_metric_generation_power"
+    assert _literal_name(generation) is None
     assert generation.device_class == SensorDeviceClass.POWER
     assert generation.suggested_display_precision == 0
 
@@ -102,7 +111,7 @@ async def test_station_sensor_names_and_classes(
         subentry_id="sub-101",
         metric_key="batterySOC",
     )
-    assert battery_soc.name == "Battery SOC"
+    assert battery_soc.translation_key == "station_metric_battery_soc"
     assert battery_soc.device_class == SensorDeviceClass.BATTERY
     assert battery_soc.suggested_display_precision == 0
 
@@ -135,7 +144,7 @@ async def test_station_last_update_is_a_timestamp(
         subentry_id="sub-101",
         metric_key="lastUpdateTime",
     )
-    assert sensor.name == "Last update"
+    assert sensor.translation_key == "station_metric_last_update_time"
     assert sensor.device_class is SensorDeviceClass.TIMESTAMP
     # The timestamp device class is non-numeric, so it must not declare a unit.
     assert sensor.native_unit_of_measurement is None
@@ -545,3 +554,53 @@ def test_optimizer_unique_ids_included_in_discovery(
     unique_ids = _iter_sensor_unique_ids(coordinator.data)
     assert "station_101_opt_OPT123_production_today" in unique_ids
     assert "station_101_opt_OPT123_average_power" in unique_ids
+
+
+async def test_station_sensor_unknown_metric_falls_back_to_name(
+    hass, mock_config_entry, mock_api_client
+) -> None:
+    """Metrics without a translation use a literal name and no translation key."""
+    from custom_components.deyecloud.coordinator import DeyeCloudCoordinator
+
+    mock_config_entry.add_to_hass(hass)
+    coordinator = DeyeCloudCoordinator(hass, mock_config_entry)
+    mock_config_entry.runtime_data = DeyeCloudRuntimeData(
+        client=mock_api_client, coordinator=coordinator
+    )
+    await coordinator.async_refresh()
+
+    entity = DeyeCloudStationSensor(
+        coordinator,
+        station_id="101",
+        subentry_id="sub-101",
+        metric_key="mysteryPower",
+    )
+    assert entity.translation_key is None
+    assert _literal_name(entity) == "Mystery Power"
+
+
+async def test_translated_measure_point_uses_translation_not_api_name(
+    hass, mock_config_entry, mock_api_client
+) -> None:
+    """A translated measure point must not also pin the API name."""
+    from custom_components.deyecloud.coordinator import DeyeCloudCoordinator
+
+    mock_config_entry.add_to_hass(hass)
+    coordinator = DeyeCloudCoordinator(hass, mock_config_entry)
+    mock_config_entry.runtime_data = DeyeCloudRuntimeData(
+        client=mock_api_client, coordinator=coordinator
+    )
+    await coordinator.async_refresh()
+    device = coordinator.data["101"].devices[0]
+
+    entity = DeyeCloudDeviceSensor(
+        coordinator,
+        station_id="101",
+        subentry_id="sub-101",
+        device=device,
+        point_key="SOC",
+        point_unit="%",
+        point_name="API Battery SOC",
+    )
+    assert entity.translation_key == "soc"
+    assert _literal_name(entity) is None

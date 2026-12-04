@@ -22,12 +22,24 @@ from .exceptions import (
     DeyeCloudApiError,
     DeyeCloudAuthError,
     DeyeCloudConnectionError,
+    DeyeCloudRateLimitError,
 )
 from .subentry_sync import get_station_id, normalize_station_id
 
 
 def _sha256(password: str) -> str:
     return hashlib.sha256(password.encode("utf-8")).hexdigest().lower()
+
+
+def _parse_retry_after(value: str | None) -> float | None:
+    """Return a Retry-After delay in seconds, or None when not a plain number."""
+    if value is None:
+        return None
+    try:
+        seconds = float(value.strip())
+    except ValueError:
+        return None
+    return seconds if seconds >= 0 else None
 
 
 def _strip_bearer(token: str) -> str:
@@ -207,21 +219,43 @@ class DeyeCloudApiClient:
         self._company_id = company_id
         self._access_token: str | None = None
         self._token_expires_at: float = 0.0
+        # Serializes logins so parallel requests share one token refresh.
+        self._auth_lock = asyncio.Lock()
 
     @property
     def access_token(self) -> str | None:
         """Return the current access token."""
         return self._access_token
 
-    async def async_authenticate(self, *, force: bool = False) -> None:
-        """Authenticate and cache the access token."""
-        if (
-            not force
-            and self._access_token
-            and time.monotonic() < self._token_expires_at
-        ):
-            return
+    def _token_valid(self) -> bool:
+        return bool(self._access_token) and time.monotonic() < self._token_expires_at
 
+    async def async_authenticate(
+        self,
+        *,
+        force: bool = False,
+        stale_token: str | None = None,
+    ) -> None:
+        """
+        Authenticate and cache the access token.
+
+        Logins are single-flight. ``stale_token`` is the token a failed request
+        used: when another request already replaced it, the new token is kept
+        instead of logging in a second time.
+        """
+        async with self._auth_lock:
+            if not force and self._token_valid():
+                return
+            if (
+                force
+                and stale_token is not None
+                and self._token_valid()
+                and self._access_token != stale_token
+            ):
+                return
+            await self._async_login(force=force)
+
+    async def _async_login(self, *, force: bool) -> None:
         if force:
             self._access_token = None
             self._token_expires_at = 0.0
@@ -415,12 +449,13 @@ class DeyeCloudApiClient:
         payload: dict[str, Any],
     ) -> dict[str, Any]:
         await self.async_authenticate()
-        headers = {"Authorization": f"Bearer {self._access_token}"}
+        used_token = self._access_token
+        headers = {"Authorization": f"Bearer {used_token}"}
         url = f"{self._base_url}{path}"
         try:
             return await self._post_json(url, headers=headers, payload=payload)
         except DeyeCloudAuthError:
-            await self.async_authenticate(force=True)
+            await self.async_authenticate(force=True, stale_token=used_token)
             headers = {"Authorization": f"Bearer {self._access_token}"}
             return await self._post_json(url, headers=headers, payload=payload)
 
@@ -442,10 +477,18 @@ class DeyeCloudApiClient:
                     timeout=aiohttp.ClientTimeout(total=timeout),
                 ) as response:
                     if response.status in {401, 403}:
-                        self._access_token = None
-                        self._token_expires_at = 0.0
+                        # Another request may already have replaced the token
+                        # this call used; only drop the one that failed.
+                        sent = (headers or {}).get("Authorization")
+                        if sent is None or sent == f"Bearer {self._access_token}":
+                            self._access_token = None
+                            self._token_expires_at = 0.0
                         raise DeyeCloudAuthError(
                             f"Authentication failed with status {response.status}"
+                        )
+                    if response.status == 429:
+                        raise DeyeCloudRateLimitError(
+                            _parse_retry_after(response.headers.get("Retry-After"))
                         )
                     response.raise_for_status()
                     data = await response.json()
@@ -457,7 +500,7 @@ class DeyeCloudApiClient:
                             raise DeyeCloudAuthError(message)
                         raise DeyeCloudApiError(message)
                     return data
-            except DeyeCloudAuthError:
+            except DeyeCloudAuthError, DeyeCloudRateLimitError:
                 raise
             except (TimeoutError, aiohttp.ClientError) as exc:
                 last_exc = exc

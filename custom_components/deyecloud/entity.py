@@ -9,6 +9,7 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import DOMAIN, device_type_label
 from .coordinator import DeyeCloudCoordinator
+from .devices import station_identifier, supports_via_device_id
 
 if TYPE_CHECKING:
     from .api_types import Device, StationCoordinatorData
@@ -55,6 +56,14 @@ class DeyeCloudEntity(CoordinatorEntity[DeyeCloudCoordinator]):
             return f"{label} {self._device.device_sn}"
         return label
 
+    def _station_device_id(self) -> str | None:
+        """Return the registry id of the parent station device, if usable."""
+        if not supports_via_device_id():
+            return None
+        runtime = getattr(self.coordinator.config_entry, "runtime_data", None)
+        device_ids = getattr(runtime, "station_device_ids", None) or {}
+        return device_ids.get(self._station_id)
+
     def _build_device_info(self) -> DeviceInfo:
         station_data = self._station_data()
         station_name = (
@@ -63,18 +72,27 @@ class DeyeCloudEntity(CoordinatorEntity[DeyeCloudCoordinator]):
 
         if self._device is not None:
             label = device_type_label(self._device.device_type)
-            info = DeviceInfo(
+            station_device_id = self._station_device_id()
+            if station_device_id is not None:
+                return DeviceInfo(
+                    identifiers={(DOMAIN, self._device.device_sn)},
+                    name=self._child_device_name(label),
+                    manufacturer="Deye",
+                    model=label,
+                    serial_number=self._device.device_sn,
+                    via_device_id=station_device_id,  # type: ignore[typeddict-unknown-key, call-arg, unused-ignore]
+                )
+            return DeviceInfo(
                 identifiers={(DOMAIN, self._device.device_sn)},
                 name=self._child_device_name(label),
                 manufacturer="Deye",
                 model=label,
                 serial_number=self._device.device_sn,
-                via_device=(DOMAIN, f"station_{self._station_id}"),
+                via_device=station_identifier(self._station_id),  # type: ignore[typeddict-unknown-key, call-arg, unused-ignore]
             )
-            return info
 
         return DeviceInfo(
-            identifiers={(DOMAIN, f"station_{self._station_id}")},
+            identifiers={station_identifier(self._station_id)},
             name=station_name,
             manufacturer="Deye",
             model="Station",

@@ -324,3 +324,89 @@ async def test_coordinator_marks_offline_optimizer_zero_power(
     record = data["101"].optimizers["OPT123"]
     assert record.online is False
     assert record.power == 0.0
+
+
+async def test_coordinator_connection_failed_is_unreachable(
+    hass, mock_config_entry, mock_api_client
+) -> None:
+    """Connection errors map to UpdateFailedUnreachable with a translation."""
+    from homeassistant.helpers import update_coordinator
+
+    mock_config_entry.add_to_hass(hass)
+    mock_api_client.async_get_stations = AsyncMock(
+        side_effect=DeyeCloudConnectionError()
+    )
+    coordinator = DeyeCloudCoordinator(hass, mock_config_entry)
+    mock_config_entry.runtime_data = DeyeCloudRuntimeData(
+        client=mock_api_client, coordinator=coordinator
+    )
+
+    with pytest.raises(UpdateFailed) as err:
+        await _refresh(coordinator)
+
+    unreachable = getattr(update_coordinator, "UpdateFailedUnreachable", None)
+    if unreachable is not None:
+        assert isinstance(err.value, unreachable)
+    assert err.value.translation_domain == "deyecloud"
+    assert err.value.translation_key == "connection_failed"
+
+
+async def test_coordinator_rate_limit_sets_retry_after(
+    hass, mock_config_entry, mock_api_client
+) -> None:
+    """HTTP 429 is reported with the server's Retry-After hint."""
+    import inspect
+
+    from custom_components.deyecloud.exceptions import DeyeCloudRateLimitError
+
+    mock_config_entry.add_to_hass(hass)
+    mock_api_client.async_get_stations = AsyncMock(
+        side_effect=DeyeCloudRateLimitError(retry_after=30.0)
+    )
+    coordinator = DeyeCloudCoordinator(hass, mock_config_entry)
+    mock_config_entry.runtime_data = DeyeCloudRuntimeData(
+        client=mock_api_client, coordinator=coordinator
+    )
+
+    with pytest.raises(UpdateFailed) as err:
+        await _refresh(coordinator)
+
+    assert err.value.translation_key == "rate_limited"
+    if "retry_after" in inspect.signature(UpdateFailed.__init__).parameters:
+        assert err.value.retry_after == 30.0
+
+
+async def test_optimizer_auth_error_starts_reauth(
+    hass, mock_config_entry, mock_api_client
+) -> None:
+    """An auth error while polling optimizers is not swallowed."""
+    coordinator = _coordinator_with_devices(
+        hass, mock_config_entry, mock_api_client, [_optimizer_device()]
+    )
+    mock_api_client.async_get_device_history = AsyncMock(
+        side_effect=DeyeCloudAuthError()
+    )
+
+    with pytest.raises(ConfigEntryAuthFailed):
+        await _refresh(coordinator)
+
+
+async def test_optimizer_history_failure_logs_warning_not_error(
+    hass, mock_config_entry, mock_api_client, caplog
+) -> None:
+    """A failing history call is a warning; the traceback is debug only."""
+    import logging
+
+    coordinator = _coordinator_with_devices(
+        hass, mock_config_entry, mock_api_client, [_optimizer_device()]
+    )
+    mock_api_client.async_get_device_history = AsyncMock(
+        side_effect=DeyeCloudConnectionError("boom")
+    )
+
+    with caplog.at_level(logging.DEBUG, logger="custom_components.deyecloud"):
+        await _refresh(coordinator)
+
+    records = [r for r in caplog.records if "optimizer history" in r.getMessage()]
+    assert records
+    assert all(r.levelno == logging.WARNING for r in records)

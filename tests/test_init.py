@@ -11,17 +11,18 @@ pytest.importorskip("homeassistant")
 pytest.importorskip("pytest_homeassistant_custom_component")
 
 from homeassistant.config_entries import ConfigEntryState
-from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
-from homeassistant.helpers.update_coordinator import UpdateFailed
 
 from custom_components.deyecloud import PLATFORMS
 from custom_components.deyecloud.const import (
     DOMAIN,
-    ISSUE_API_UNAVAILABLE,
-    ISSUE_AUTH_FAILED,
+    LEGACY_ISSUE_IDS,
     STALE_DEVICE_MISSING_POLLS,
+)
+from custom_components.deyecloud.exceptions import (
+    DeyeCloudAuthError,
+    DeyeCloudConnectionError,
 )
 from tests.conftest import setup_config_entry
 
@@ -101,46 +102,54 @@ async def test_setup_and_unload(hass, mock_config_entry, mock_api_client) -> Non
     assert entry.state is ConfigEntryState.NOT_LOADED
 
 
-async def test_setup_auth_failed_creates_issue(
+async def test_setup_auth_failed_starts_reauth_without_issue(
     hass, mock_config_entry, mock_api_client
 ) -> None:
-    """Test auth failure creates repair issue."""
+    """Auth failure starts reauth; no repair issue is created."""
     mock_config_entry.add_to_hass(hass)
+    mock_api_client.async_get_stations.side_effect = DeyeCloudAuthError()
 
-    with patch(
-        "custom_components.deyecloud.coordinator.DeyeCloudCoordinator.async_config_entry_first_refresh",
-        AsyncMock(side_effect=ConfigEntryAuthFailed("auth")),
-    ):
-        from custom_components.deyecloud import async_setup_entry
+    assert not await hass.config_entries.async_setup(mock_config_entry.entry_id)
+    await hass.async_block_till_done()
 
-        try:
-            await async_setup_entry(hass, mock_config_entry)
-        except ConfigEntryAuthFailed:
-            pass
-
-    issue = ir.async_get(hass).async_get_issue(DOMAIN, ISSUE_AUTH_FAILED)
-    assert issue is not None
+    assert mock_config_entry.state is ConfigEntryState.SETUP_ERROR
+    assert any(
+        flow["context"]["source"] == "reauth"
+        for flow in hass.config_entries.flow.async_progress()
+    )
+    assert not [i for i in ir.async_get(hass).issues if i[0] == DOMAIN]
 
 
-async def test_setup_api_unavailable_creates_issue(
+async def test_setup_api_unavailable_retries_without_issue(
     hass, mock_config_entry, mock_api_client
 ) -> None:
-    """Test API failure creates repair issue."""
+    """A connection failure retries setup; no repair issue is created."""
     mock_config_entry.add_to_hass(hass)
+    mock_api_client.async_get_stations.side_effect = DeyeCloudConnectionError()
 
-    with patch(
-        "custom_components.deyecloud.coordinator.DeyeCloudCoordinator.async_config_entry_first_refresh",
-        AsyncMock(side_effect=UpdateFailed("offline")),
-    ):
-        from custom_components.deyecloud import async_setup_entry
+    assert not await hass.config_entries.async_setup(mock_config_entry.entry_id)
 
-        try:
-            await async_setup_entry(hass, mock_config_entry)
-        except UpdateFailed:
-            pass
+    assert mock_config_entry.state is ConfigEntryState.SETUP_RETRY
+    assert not [i for i in ir.async_get(hass).issues if i[0] == DOMAIN]
 
-    issue = ir.async_get(hass).async_get_issue(DOMAIN, ISSUE_API_UNAVAILABLE)
-    assert issue is not None
+
+async def test_setup_clears_legacy_issues(
+    hass, mock_config_entry, mock_api_client
+) -> None:
+    """Issues left by older releases are removed on setup."""
+    for issue_id in LEGACY_ISSUE_IDS:
+        ir.async_create_issue(
+            hass,
+            DOMAIN,
+            issue_id,
+            is_fixable=False,
+            severity=ir.IssueSeverity.WARNING,
+            translation_key=issue_id,
+        )
+
+    await setup_config_entry(hass, mock_config_entry)
+
+    assert not [i for i in ir.async_get(hass).issues if i[0] == DOMAIN]
 
 
 async def test_coordinator_listener_discovers_new_sensor(
@@ -330,3 +339,30 @@ async def test_migrate_entry_v2_is_noop(hass, mock_config_entry) -> None:
     entry = hass.config_entries.async_get_entry(mock_config_entry.entry_id)
     assert entry is not None
     assert entry.version == 2
+
+
+async def test_station_rename_updates_device_without_reload(
+    hass, mock_config_entry, mock_api_client
+) -> None:
+    """A renamed station refreshes its device name and does not reload."""
+    from homeassistant.helpers import device_registry as dr
+
+    from custom_components.deyecloud import _async_run_coordinator_listener
+
+    await setup_config_entry(hass, mock_config_entry)
+    runtime = mock_config_entry.runtime_data
+    runtime.coordinator.data["101"].info.name = "Renamed Plant"
+
+    with (
+        patch(
+            "custom_components.deyecloud.subentry_sync.async_sync_station_subentries",
+            AsyncMock(return_value=({}, False, True)),
+        ),
+        patch.object(hass.config_entries, "async_schedule_reload") as schedule_reload,
+    ):
+        await _async_run_coordinator_listener(hass, mock_config_entry)
+
+    schedule_reload.assert_not_called()
+    station_device = dr.async_get(hass).async_get(runtime.station_device_ids["101"])
+    assert station_device is not None
+    assert station_device.name == "Renamed Plant"

@@ -57,7 +57,8 @@
       "already_configured": "This DeyeCloud account is already configured.",
       "reauth_successful": "Re-authentication was successful.",
       "reconfigure_successful": "Reconfiguration was successful.",
-      "all_stations_configured": "All stations from your account are already configured."
+      "all_stations_configured": "All stations from your account are already configured.",
+      "unique_id_mismatch": "The account does not match the one configured. Use the same username and company ID."
     }
   },
   "options": {
@@ -107,32 +108,28 @@
       "abort": {
         "all_stations_configured": "All stations are already configured.",
         "auth_failed": "Authentication failed while loading stations.",
-        "station_not_found": "The selected station could not be found."
+        "station_not_found": "The selected station could not be found.",
+        "cannot_connect": "Could not connect to DeyeCloud.",
+        "unknown": "Unexpected error while loading stations.",
+        "reconfigure_successful": "Station updated."
       }
-    }
-  },
-  "issues": {
-    "auth_failed": {
-      "title": "DeyeCloud authentication failed",
-      "description": "The integration could not authenticate with DeyeCloud. Re-authenticate to restore monitoring."
-    },
-    "api_unavailable": {
-      "title": "DeyeCloud API unavailable",
-      "description": "The integration could not reach DeyeCloud: {error}"
     }
   },
   "exceptions": {
     "auth_failed": {
-      "message": "Authentication failed."
+      "message": "Authentication failed: {error}"
     },
     "connection_failed": {
-      "message": "Connection failed."
+      "message": "Connection failed: {error}"
     },
     "api_error": {
       "message": "API error: {error}"
     },
     "no_stations_found": {
       "message": "No stations found for this account."
+    },
+    "rate_limited": {
+      "message": "DeyeCloud rate limit reached. Retrying later."
     }
   },
   "entity": {
@@ -230,14 +227,20 @@
       "station_metric_current_power": {
         "name": "Current power"
       },
-      "station_metric_grid_power": {
-        "name": "Grid power"
-      },
       "station_metric_buy_power": {
         "name": "Buy power"
       },
       "station_metric_sell_power": {
         "name": "Sell power"
+      },
+      "optimizer_production_today": {
+        "name": "Production today"
+      },
+      "optimizer_production_month": {
+        "name": "Production this month"
+      },
+      "optimizer_average_power": {
+        "name": "Average power"
       }
     },
     "binary_sensor": {

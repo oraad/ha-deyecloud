@@ -120,6 +120,14 @@ def request_bodies(mock: AiohttpClientMocker, path: str) -> list[Any]:
     ]
 
 
+def device_info_value(info: Any, key: str) -> Any:
+    """Read a DeviceInfo field whether it is a mapping or a dataclass."""
+    if isinstance(info, dict):
+        return info.get(key)
+    value = getattr(info, key, None)
+    return None if repr(value) == "Undefined" else value
+
+
 def load_fixture(name: str) -> dict[str, Any]:
     """Load a JSON fixture."""
     return json.loads((FIXTURES / name).read_text(encoding="utf-8"))

@@ -100,6 +100,11 @@ def station_metric_label(key: str) -> str:
     return _STATION_METRIC_LABELS.get(key, friendly_measure_name(key))
 
 
+def has_station_metric_translation(key: str) -> bool:
+    """Return True when strings.json defines a name for this station metric."""
+    return key in _STATION_METRIC_LABELS
+
+
 def measure_point_translation_key(key: str) -> str:
     """Return translation key for a measure point."""
     return normalize_measure_key(key)

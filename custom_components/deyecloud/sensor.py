@@ -10,6 +10,7 @@ from homeassistant.components.sensor import (
     SensorEntity,
     SensorStateClass,
 )
+from homeassistant.const import UnitOfEnergy, UnitOfPower
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity import EntityCategory
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
@@ -23,6 +24,7 @@ from .measure_point_cache import iter_device_measure_specs
 from .measure_points import (
     friendly_measure_name,
     has_measure_point_translation,
+    has_station_metric_translation,
     map_unit_to_sensor_classes,
     measure_point_translation_key,
     normalize_measure_key,
@@ -232,10 +234,12 @@ class DeyeCloudStationSensor(DeyeCloudSensor):
             subentry_id=subentry_id,
             device=None,
         )
-        self._attr_translation_key = (
-            f"station_metric_{normalize_measure_key(metric_key)}"
-        )
-        self._attr_name = station_metric_label(metric_key)
+        if has_station_metric_translation(metric_key):
+            self._attr_translation_key = (
+                f"station_metric_{normalize_measure_key(metric_key)}"
+            )
+        else:
+            self._attr_name = station_metric_label(metric_key)
         (
             self._attr_device_class,
             self._attr_state_class,
@@ -316,9 +320,10 @@ class DeyeCloudDeviceSensor(DeyeCloudSensor):
             subentry_id=subentry_id,
             device=device,
         )
-        self._attr_name = friendly_measure_name(point_key, point_name)
         if has_measure_point_translation(point_key):
             self._attr_translation_key = measure_point_translation_key(point_key)
+        else:
+            self._attr_name = friendly_measure_name(point_key, point_name)
         (
             self._attr_device_class,
             self._attr_state_class,
@@ -396,14 +401,14 @@ class DeyeCloudOptimizerSensor(DeyeCloudSensor, SensorEntity):
         if field == "average_power":
             self._attr_device_class = SensorDeviceClass.POWER
             self._attr_state_class = SensorStateClass.MEASUREMENT
-            self._attr_native_unit_of_measurement = "W"
+            self._attr_native_unit_of_measurement = UnitOfPower.WATT
             self._attr_suggested_display_precision = 1
         else:
             # TOTAL rather than TOTAL_INCREASING: the daily total resets at
             # local midnight and the monthly one on the first of the month.
             self._attr_device_class = SensorDeviceClass.ENERGY
             self._attr_state_class = SensorStateClass.TOTAL
-            self._attr_native_unit_of_measurement = "kWh"
+            self._attr_native_unit_of_measurement = UnitOfEnergy.KILO_WATT_HOUR
             self._attr_suggested_display_precision = 2
 
     def _record(self) -> OptimizerRecord | None:

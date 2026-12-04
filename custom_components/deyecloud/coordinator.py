@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import asyncio
+import inspect
 from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING
 
 from homeassistant.exceptions import ConfigEntryAuthFailed
+from homeassistant.helpers import update_coordinator
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.util import dt as dt_util
 
@@ -26,7 +28,12 @@ from .const import (
     is_panel_optimizer,
     supports_latest_telemetry,
 )
-from .exceptions import DeyeCloudAuthError, DeyeCloudConnectionError, DeyeCloudError
+from .exceptions import (
+    DeyeCloudAuthError,
+    DeyeCloudConnectionError,
+    DeyeCloudError,
+    DeyeCloudRateLimitError,
+)
 from .optimizers import (
     is_optimizer_refresh_due,
     optimizer_average_power,
@@ -43,6 +50,16 @@ if TYPE_CHECKING:
 
     from .api import DeyeCloudApiClient
     from .data import DeyeCloudConfigEntry
+
+
+# Newer Home Assistant releases add UpdateFailedUnreachable and the
+# ``retry_after`` argument; both are optional on the 2026.7 floor.
+_UpdateFailedUnreachable: type[UpdateFailed] = getattr(
+    update_coordinator, "UpdateFailedUnreachable", UpdateFailed
+)
+_SUPPORTS_RETRY_AFTER = (
+    "retry_after" in inspect.signature(UpdateFailed.__init__).parameters
+)
 
 
 def _device_online(device: Device) -> bool:
@@ -150,9 +167,18 @@ class DeyeCloudCoordinator(DataUpdateCoordinator[dict[str, StationCoordinatorDat
                     start_at=start_at,
                     end_at=local_day,
                 )
-            except DeyeCloudError:
-                LOGGER.exception(
-                    "Failed to fetch optimizer history for %s", device.device_sn
+            except DeyeCloudAuthError:
+                raise
+            except DeyeCloudError as exc:
+                LOGGER.warning(
+                    "Failed to fetch optimizer history for %s: %s",
+                    device.device_sn,
+                    exc,
+                )
+                LOGGER.debug(
+                    "Optimizer history failure details for %s",
+                    device.device_sn,
+                    exc_info=True,
                 )
                 if (cached := previous_records.get(device.device_sn)) is not None:
                     records[device.device_sn] = cached
@@ -247,10 +273,28 @@ class DeyeCloudCoordinator(DataUpdateCoordinator[dict[str, StationCoordinatorDat
             }
         except DeyeCloudAuthError as exc:
             raise ConfigEntryAuthFailed(str(exc)) from exc
+        except DeyeCloudRateLimitError as exc:
+            kwargs = {"retry_after": exc.retry_after} if _SUPPORTS_RETRY_AFTER else {}
+            raise UpdateFailed(
+                str(exc),
+                translation_domain=DOMAIN,
+                translation_key="rate_limited",
+                **kwargs,
+            ) from exc
         except DeyeCloudConnectionError as exc:
-            raise UpdateFailed(str(exc)) from exc
+            raise _UpdateFailedUnreachable(
+                str(exc),
+                translation_domain=DOMAIN,
+                translation_key="connection_failed",
+                translation_placeholders={"error": str(exc)},
+            ) from exc
         except DeyeCloudError as exc:
-            raise UpdateFailed(str(exc)) from exc
+            raise UpdateFailed(
+                str(exc),
+                translation_domain=DOMAIN,
+                translation_key="api_error",
+                translation_placeholders={"error": str(exc)},
+            ) from exc
 
     def _prune_optimizer_state(self, active_serials: set[str]) -> None:
         """Drop the open power window for optimizers that no longer exist."""

@@ -25,18 +25,6 @@
           "company_id": "معرّف الشركة (اختياري)"
         }
       },
-      "reauth": {
-        "title": "إعادة المصادقة إلى DeyeCloud",
-        "description": "بيانات اعتماد DeyeCloud لم تعد صالحة. حدّثها للمتابعة.",
-        "data": {
-          "username": "اسم المستخدم أو البريد الإلكتروني",
-          "password": "كلمة المرور",
-          "app_id": "معرّف التطبيق",
-          "app_secret": "سر التطبيق",
-          "base_url": "منطقة واجهة البرمجة",
-          "company_id": "معرّف الشركة (اختياري)"
-        }
-      },
       "reconfigure": {
         "title": "إعادة إعداد DeyeCloud",
         "description": "حدّث حساب DeyeCloud أو بيانات اعتماد واجهة البرمجة.",
@@ -69,7 +57,8 @@
       "already_configured": "حساب DeyeCloud هذا مُعدّ مسبقاً.",
       "reauth_successful": "تمت إعادة المصادقة بنجاح.",
       "reconfigure_successful": "تمت إعادة الإعداد بنجاح.",
-      "all_stations_configured": "جميع المحطات في حسابك مُعدّة مسبقاً."
+      "all_stations_configured": "جميع المحطات في حسابك مُعدّة مسبقاً.",
+      "unique_id_mismatch": "لا يتطابق الحساب مع الحساب المُعدّ مسبقًا. استخدم نفس اسم المستخدم ومعرّف الشركة."
     }
   },
   "options": {
@@ -119,18 +108,11 @@
       "abort": {
         "all_stations_configured": "جميع المحطات مُعدّة مسبقاً.",
         "auth_failed": "فشلت المصادقة أثناء تحميل المحطات.",
-        "station_not_found": "تعذّر العثور على المحطة المحددة."
+        "station_not_found": "تعذّر العثور على المحطة المحددة.",
+        "cannot_connect": "تعذّر الاتصال بـ DeyeCloud.",
+        "unknown": "حدث خطأ غير متوقع.",
+        "reconfigure_successful": "تم تحديث المحطة."
       }
-    }
-  },
-  "issues": {
-    "auth_failed": {
-      "title": "فشلت مصادقة DeyeCloud",
-      "description": "تعذّر على التكامل المصادقة مع DeyeCloud. أعد المصادقة لاستئناف المراقبة."
-    },
-    "api_unavailable": {
-      "title": "واجهة DeyeCloud غير متاحة",
-      "description": "تعذّر على التكامل الوصول إلى DeyeCloud: {error}"
     }
   },
   "exceptions": {
@@ -145,6 +127,9 @@
     },
     "no_stations_found": {
       "message": "لم يتم العثور على محطات لهذا الحساب."
+    },
+    "rate_limited": {
+      "message": "تم بلوغ حد الطلبات في DeyeCloud. ستتم إعادة المحاولة لاحقًا."
     }
   },
   "entity": {

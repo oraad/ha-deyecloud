@@ -5,9 +5,11 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 
 from .const import STALE_DEVICE_MISSING_POLLS
+from .devices import device_belongs_to_entry
 
 if TYPE_CHECKING:
     from .data import DeyeCloudConfigEntry
@@ -87,8 +89,12 @@ async def async_remove_stale_entities(
     if not stale_sns:
         return
 
+    device_registry = dr.async_get(hass)
+    device_ids: set[str] = set()
     for device_sn in stale_sns:
         for entity in entities_by_sn.get(device_sn, []):
+            if entity.device_id:
+                device_ids.add(entity.device_id)
             entity_registry.async_remove(entity.entity_id)
             unique_id = entity.unique_id
             if not unique_id:
@@ -97,3 +103,15 @@ async def async_remove_stale_entities(
                 runtime.known_sensor_unique_ids.discard(unique_id)
             elif entity.domain == "binary_sensor":
                 runtime.known_binary_unique_ids.discard(unique_id)
+
+    # Removing the entities leaves their devices behind; drop the ones that no
+    # longer carry any entity so the device list does not grow forever.
+    for device_id in device_ids:
+        device = device_registry.async_get(device_id)
+        if device is None or not device_belongs_to_entry(device, entry.entry_id):
+            continue
+        if er.async_entries_for_device(
+            entity_registry, device_id, include_disabled_entities=True
+        ):
+            continue
+        device_registry.async_remove_device(device_id)
